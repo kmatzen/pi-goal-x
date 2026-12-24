@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
-import { readdirSync, writeFileSync, readFileSync, existsSync } from "node:fs";
+import { readdirSync, writeFileSync, readFileSync, existsSync, rmSync } from "node:fs";
 import { join, relative } from "node:path";
+import { tmpdir } from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { affectedTests } from "./affected-tests.mjs";
 import { changedFiles } from "./ci-scope.mjs";
@@ -143,6 +144,8 @@ if (shardedFiles.length === 0) {
 	process.exit(0);
 }
 const startedAt = Date.now();
+const emptyGlobalFile = join(tmpdir(), `pi-goal-x-empty-global-${process.pid}.json`);
+writeFileSync(emptyGlobalFile, "{}");
 const result = spawnSync(
 	process.execPath,
 	[
@@ -152,9 +155,16 @@ const result = spawnSync(
 		"--test",
 		...shardedFiles,
 	],
-	{ cwd: projectRoot, stdio: "inherit" },
+	{
+		cwd: projectRoot,
+		stdio: "inherit",
+		// Every child sees an empty global goal-settings file, so a test cannot pass on one laptop and fail on another.
+		// A caller's value is ignored on purpose: a test that wants a global layer writes one and names it in its own process.env.
+		env: { ...process.env, PI_GOAL_GLOBAL_SETTINGS_FILE: emptyGlobalFile },
+	},
 );
 
+rmSync(emptyGlobalFile, { force: true });
 const elapsedMs = Date.now() - startedAt;
 console.log(`[runner] ${shardedFiles.length} of ${testFiles.length} test file(s) run; suite finished in ${elapsedMs} ms.`);
 console.log("[runner] Timings are evidence on this machine, not machine-independent performance promises.");
