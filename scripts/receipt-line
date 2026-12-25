@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+[ "$#" -ge 1 ] || { echo "usage: scripts/receipt-line \"<the suite's summary line>\"" >&2; exit 2; }
+
+host="$(hostname 2>/dev/null)"
+[ -n "$host" ] || host="unknown"
+sha="$(git rev-parse --short HEAD 2>/dev/null)"
+[ -n "$sha" ] || sha="none"
+
+printf '%s host=%s sha=%s\n' "$1" "$host" "$sha"
