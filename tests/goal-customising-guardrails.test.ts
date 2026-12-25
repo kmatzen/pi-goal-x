@@ -44,10 +44,14 @@ function withFolders(fn: (dirs: { agent: string; project: string; env: NodeJS.Pr
 	const project = path.join(root, "proj");
 	fs.mkdirSync(agent, { recursive: true });
 	fs.mkdirSync(path.join(project, ".pi"), { recursive: true });
+	// The override wins over the agent folder, so the fixture is read only when named here too.
+	const env: NodeJS.ProcessEnv = { PI_CODING_AGENT_DIR: agent, PI_GOAL_GLOBAL_SETTINGS_FILE: path.join(agent, "pi-goal-x-settings.json") };
+	const savedGlobal = process.env.PI_GOAL_GLOBAL_SETTINGS_FILE;
+	process.env.PI_GOAL_GLOBAL_SETTINGS_FILE = env.PI_GOAL_GLOBAL_SETTINGS_FILE;
 	invalidateGoalSettingsCache();
-	const done = () => { invalidateGoalSettingsCache(); resetUserModule(); setTextOverrides(undefined); fs.rmSync(root, { recursive: true, force: true }); };
+	const done = () => { invalidateGoalSettingsCache(); resetUserModule(); setTextOverrides(undefined); if (savedGlobal === undefined) delete process.env.PI_GOAL_GLOBAL_SETTINGS_FILE; else process.env.PI_GOAL_GLOBAL_SETTINGS_FILE = savedGlobal; fs.rmSync(root, { recursive: true, force: true }); };
 	try {
-		const result = fn({ agent, project, env: { PI_CODING_AGENT_DIR: agent } });
+		const result = fn({ agent, project, env });
 		if (result) return result.finally(done);
 	} catch (error) { done(); throw error; }
 	done();
